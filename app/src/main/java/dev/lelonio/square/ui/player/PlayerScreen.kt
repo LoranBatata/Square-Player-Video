@@ -154,6 +154,7 @@ import com.adamglin.phosphoricons.regular.Devices
 import com.adamglin.phosphoricons.regular.Heart
 import com.adamglin.phosphoricons.regular.Check
 import com.adamglin.phosphoricons.regular.Plus
+import com.adamglin.phosphoricons.bold.DotsThree
 import com.adamglin.phosphoricons.regular.Broadcast
 import com.adamglin.phosphoricons.regular.YoutubeLogo
 import com.adamglin.phosphoricons.regular.Repeat
@@ -292,6 +293,9 @@ private fun NowReadingLine(
 
 /** How long a song plays over its lyrics, untouched, before they are left alone. */
 private const val LYRICS_ALONE_AFTER_MS = 4_000L
+
+/** How long a Canvas plays, untouched, before it is left alone. */
+private const val VIDEO_ALONE_AFTER_MS = 10_000L
 
 /** Slow on the way out, as a thing noticed late; quick back, as an answer to a touch. */
 private const val LYRICS_ALONE_LEAVE_MS = 700
@@ -724,6 +728,18 @@ fun PlayerScreen(
         kotlinx.coroutines.delay(LYRICS_ALONE_AFTER_MS)
         lyricsAlone = true
     }
+    // The same idea for a Canvas: left untouched, the clip gets the screen,
+    // with only the song and two actions over its foot.
+    val videoStage = !sideways && panel == PlayerPanel.NONE && canvas != null && canvasReady
+    var videoAlone by remember { mutableStateOf(false) }
+    // A press on those two actions is for them, and does not wake the rest.
+    var pressOnCompact by remember { mutableStateOf(false) }
+    LaunchedEffect(videoStage, state.wantsPlay, lastTouch) {
+        videoAlone = false
+        if (!videoStage || !state.wantsPlay) return@LaunchedEffect
+        kotlinx.coroutines.delay(VIDEO_ALONE_AFTER_MS)
+        videoAlone = true
+    }
     // The screen stays on while the words are being sung along to. Left to
     // the phone's own timeout it dimmed and locked halfway through a verse,
     // which on a page meant to be read from across the room is the page going
@@ -735,8 +751,8 @@ fun PlayerScreen(
         onDispose { if (keepAwake) hostView.keepScreenOn = false }
     }
     val chrome by animateFloatAsState(
-        targetValue = if (lyricsAlone) 0f else 1f,
-        animationSpec = tween(if (lyricsAlone) LYRICS_ALONE_LEAVE_MS else LYRICS_ALONE_RETURN_MS),
+        targetValue = if (lyricsAlone || videoAlone) 0f else 1f,
+        animationSpec = tween(if (lyricsAlone || videoAlone) LYRICS_ALONE_LEAVE_MS else LYRICS_ALONE_RETURN_MS),
         label = "chrome",
     )
     // The animations below are read while laying out and drawing, never
@@ -1197,7 +1213,7 @@ fun PlayerScreen(
                 // a shade costs nothing. Inside the recorded layer, so the
                 // panes over it refract the darkened picture the listener sees.
                 val footShade by animateFloatAsState(
-                    targetValue = if (!panelOpen && !sideways && blurKnown) 1f else 0f,
+                    targetValue = if (!panelOpen && !sideways && blurKnown && !videoAlone) 1f else 0f,
                     animationSpec = tween(CLIP_FADE_MS),
                     label = "clipFoot",
                 )
@@ -1278,10 +1294,11 @@ fun PlayerScreen(
                                 while (true) {
                                     val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Final)
                                     if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Press) {
-                                        if (!(lyricsAlone && pressOnLyrics)) {
+                                        if (!(lyricsAlone && pressOnLyrics) && !(videoAlone && pressOnCompact)) {
                                             lastTouch = android.os.SystemClock.uptimeMillis()
                                         }
                                         pressOnLyrics = false
+                                        pressOnCompact = false
                                     }
                                 }
                             }
@@ -1339,7 +1356,7 @@ fun PlayerScreen(
                         onClick = { panel = PlayerPanel.NONE },
                         modifier = Modifier
                             .align(Alignment.CenterHorizontally)
-                            .retreat { if (readingSideways) 0f else 1f - chrome },
+                            .retreat { if (readingSideways || !lyricsReading) 0f else 1f - chrome },
                     )
 
                     // Everything sits at the bottom, as in the reference: the
@@ -1790,6 +1807,7 @@ fun PlayerScreen(
                         Box(
                             Modifier
                                 .align(Alignment.CenterHorizontally)
+                                .retreat { if (videoStage) chrome else 1f }
                                 .heightOf { videoRowHeight }
                                 // Where a Canvas goes out of focus; at rest
                                 // only, as the title's place is measured.
@@ -2103,22 +2121,96 @@ fun PlayerScreen(
                             Spacer(Modifier.height(if (sideways) 6.dp else 14.dp))
                         }
 
-                        Controls(
-                            state = state,
-                            backdrop = lowerBackdrop,
-                            onTogglePlay = onTogglePlay,
-                            onNext = onNext,
-                            onPrevious = onPrevious,
-                            onToggleShuffle = onToggleShuffle,
-                            onCycleRepeat = onCycleRepeat,
-                            toggles = chrome,
-                        )
+                        Box(Modifier.retreat { if (videoStage) chrome else 1f }) {
+                            Controls(
+                                state = state,
+                                backdrop = lowerBackdrop,
+                                onTogglePlay = onTogglePlay,
+                                onNext = onNext,
+                                onPrevious = onPrevious,
+                                onToggleShuffle = onToggleShuffle,
+                                onCycleRepeat = onCycleRepeat,
+                                toggles = chrome,
+                            )
+                        }
 
                         // Under the transport upright; under the sleeve on
                         // its side, where there is no height left for it here.
                         if (!sideways) {
                             Spacer(Modifier.height(14.dp))
                             tabsBlock()
+                        }
+
+                        // All that stays over a Canvas left alone.
+                        Row(
+                            Modifier
+                                .retreat { if (videoStage) 1f - chrome else 0f }
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            TitleBlock(state, Modifier.weight(1f))
+                            Row(
+                                Modifier.pointerInput(Unit) {
+                                    awaitPointerEventScope {
+                                        while (true) {
+                                            val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                                            if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Press) {
+                                                pressOnCompact = true
+                                            }
+                                        }
+                                    }
+                                },
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                if (playlistEditAvailable) {
+                                    RoundGlassButton(
+                                        backdrop = lowerBackdrop,
+                                        size = 40.dp,
+                                        onClick = {
+                                            // Same rule as the button on the full player.
+                                            if (onToggleLike != null && (inLikedSongs || !alreadySaved)) {
+                                                onToggleLike()
+                                            } else {
+                                                onAddToPlaylist()
+                                                panel = PlayerPanel.ADD_TO_PLAYLIST
+                                            }
+                                        },
+                                    ) {
+                                        Icon(
+                                            when {
+                                                onToggleLike != null && inLikedSongs -> PhosphorIcons.Fill.Heart
+                                                alreadySaved -> PhosphorIcons.Regular.Check
+                                                onToggleLike == null -> PhosphorIcons.Regular.Plus
+                                                else -> PhosphorIcons.Regular.Heart
+                                            },
+                                            contentDescription = stringResource(
+                                                when {
+                                                    onToggleLike != null && inLikedSongs -> R.string.remove_from_liked
+                                                    alreadySaved -> R.string.in_a_playlist
+                                                    onToggleLike == null -> R.string.add_to_playlist
+                                                    else -> R.string.liked_songs
+                                                },
+                                            ),
+                                            tint = if (inLikedSongs || alreadySaved) SavedInk else panelTint(false),
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                }
+                                // Brings the whole player back.
+                                RoundGlassButton(
+                                    backdrop = lowerBackdrop,
+                                    size = 40.dp,
+                                    onClick = { lastTouch = android.os.SystemClock.uptimeMillis() },
+                                ) {
+                                    Icon(
+                                        com.adamglin.PhosphorIcons.Bold.DotsThree,
+                                        contentDescription = null,
+                                        tint = panelTint(false),
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            }
                         }
 
                         Spacer(Modifier.height(if (sideways) 12.dp else 20.dp))

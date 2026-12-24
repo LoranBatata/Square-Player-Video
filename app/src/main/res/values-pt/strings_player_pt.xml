@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_section">Player</string>
+    <string name="player_lyric_line">Letra embaixo do título</string>
+    <string name="toggle_color">Cor do aleatório e repetir ligados</string>
+    <string name="toggle_color_none">Transparente (como antes)</string>
+    <string name="toggle_color_cover">Cor da capa</string>
+    <string name="toggle_color_green">Verde</string>
+    <string name="toggle_color_blue">Azul</string>
+    <string name="toggle_color_purple">Roxo</string>
+    <string name="toggle_color_pink">Rosa</string>
+    <string name="toggle_color_red">Vermelho</string>
+    <string name="toggle_color_orange">Laranja</string>
+    <string name="shuffle_failed">Não foi possível mudar o aleatório. Tente de novo.</string>
+</resources>

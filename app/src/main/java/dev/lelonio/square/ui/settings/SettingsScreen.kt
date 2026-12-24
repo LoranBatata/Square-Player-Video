@@ -1862,6 +1862,41 @@ private fun CanvasSection(backdrop: Backdrop) {
             onChange = store::setCanvasEnabled,
         )
     }
+    val lyricLine by store.lyricLine.collectAsStateWithLifecycle()
+    val toggleColor by store.toggleColor.collectAsStateWithLifecycle()
+    val smartShuffle by store.smartShuffle.collectAsStateWithLifecycle()
+    Section(stringResource(R.string.player_section)) {
+        DownloadSwitch(
+            label = stringResource(R.string.smart_shuffle),
+            checked = smartShuffle,
+            backdrop = backdrop,
+            onChange = store::setSmartShuffle,
+        )
+        RowDivider()
+        DownloadSwitch(
+            label = stringResource(R.string.player_lyric_line),
+            checked = lyricLine,
+            backdrop = backdrop,
+            onChange = store::setLyricLine,
+        )
+    }
+    Section(stringResource(R.string.toggle_color)) {
+        listOf(
+            0 to R.string.toggle_color_none,
+            1 to R.string.toggle_color_cover,
+            0xFF1ED760.toInt() to R.string.toggle_color_green,
+            0xFF2E7DFF.toInt() to R.string.toggle_color_blue,
+            0xFF7C5CE6.toInt() to R.string.toggle_color_purple,
+            0xFFFF4F9A.toInt() to R.string.toggle_color_pink,
+            0xFFE5383B.toInt() to R.string.toggle_color_red,
+            0xFFFF8A00.toInt() to R.string.toggle_color_orange,
+        ).forEachIndexed { index, (value, label) ->
+            if (index > 0) RowDivider()
+            ChoiceRow(label = stringResource(label), selected = toggleColor == value) {
+                store.setToggleColor(value)
+            }
+        }
+    }
     // Only with them on: off, nothing moves whichever it would have been.
     if (enabled) {
         Section(stringResource(R.string.animated_cover_source)) {

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_section">Player</string>
+    <string name="player_lyric_line">Lyric line under the title</string>
+    <string name="toggle_color">Shuffle and repeat colour when on</string>
+    <string name="toggle_color_none">None (as before)</string>
+    <string name="toggle_color_cover">From the cover</string>
+    <string name="toggle_color_green">Green</string>
+    <string name="toggle_color_blue">Blue</string>
+    <string name="toggle_color_purple">Purple</string>
+    <string name="toggle_color_pink">Pink</string>
+    <string name="toggle_color_red">Red</string>
+    <string name="toggle_color_orange">Orange</string>
+    <string name="shuffle_failed">Could not change shuffle. Try again.</string>
+</resources>

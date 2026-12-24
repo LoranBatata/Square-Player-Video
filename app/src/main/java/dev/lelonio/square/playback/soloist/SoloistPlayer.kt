@@ -2171,11 +2171,14 @@ class SoloistPlayer(
      * Soloist as the playlist first, at the same song and time, and smart
      * shuffle is asked for once Soloist plays it.
      */
+    private fun smartAllowed() =
+        (context.applicationContext as? dev.lelonio.square.SquareApplication)?.preferences?.smartShuffle?.value != false
+
     fun cycleShuffle() {
         val ownList = state.contextUri == null || state.contextUri == SoloistEngine.LIST_CONTEXT ||
             state.contextUri?.startsWith("spotify:track:") == true
         val source = (if (ownList) SoloistEngine.listSource else state.contextUri)
-            ?.takeIf { smartable(it) && smartRefusedFor != it }
+            ?.takeIf { smartable(it) && smartRefusedFor != it && smartAllowed() }
         val on = shuffleShown()
         val wantSmart = on && !state.smartShuffle && source != null && local == null
         val shuffle = !on || wantSmart

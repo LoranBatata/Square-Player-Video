@@ -1,5 +1,6 @@
 package dev.lelonio.square.ui.player
 
+import androidx.compose.ui.graphics.luminance
 import dev.lelonio.square.ui.components.GlassChoiceMenu
 import dev.lelonio.square.ui.components.copyFrame
 import androidx.compose.animation.AnimatedContent
@@ -2090,6 +2091,12 @@ fun PlayerScreen(
                         }
 
                         Column(Modifier.retreat { chrome }) {
+                            val context = androidx.compose.ui.platform.LocalContext.current
+                            val preferences = (context.applicationContext as dev.lelonio.square.SquareApplication).preferences
+                            val lyricLine by preferences.lyricLine.collectAsStateWithLifecycle()
+                            if (lyricLine && !sideways && panel == PlayerPanel.NONE) {
+                                TitleLyric(lyrics, positionMs) { panel = PlayerPanel.LYRICS }
+                            }
                             // Tighter on its side, where the column is short.
                             Spacer(Modifier.height(if (sideways) 10.dp else 18.dp))
 
@@ -3217,6 +3224,19 @@ private val ConnectedInk = androidx.compose.ui.graphics.Color(0xFF1ED760)
 /** The same green for "this one is already in a playlist of yours". */
 private val SavedInk = ConnectedInk
 
+/** The colour chosen for shuffle and repeat when on; null for none. */
+@Composable
+private fun toggleFill(): Color? {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val preferences = (context.applicationContext as dev.lelonio.square.SquareApplication).preferences
+    val choice by preferences.toggleColor.collectAsStateWithLifecycle()
+    return when (choice) {
+        0 -> null
+        1 -> dev.lelonio.square.ui.theme.Accent
+        else -> Color(choice)
+    }
+}
+
 @Composable
 private fun ToggleIcon(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -3225,18 +3245,25 @@ private fun ToggleIcon(
     smart: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val fill = if (active) toggleFill() else null
+    val ink = when {
+        fill != null -> if (fill.luminance() > 0.5f) Color.Black else Color.White
+        active -> GlassInk
+        else -> GlassInkDim
+    }
     IconButton(onClick = onClick) {
+        if (fill != null) Box(Modifier.size(40.dp).clip(CircleShape).background(fill))
         Box(Modifier.size(if (smart) 28.dp else 22.dp)) {
         Icon(
             icon,
             contentDescription = description,
-            tint = if (active) GlassInk else GlassInkDim,
+            tint = ink,
             modifier = Modifier.size(22.dp).align(Alignment.BottomStart),
         )
         if (smart) Icon(
             PhosphorIcons.Regular.Sparkle,
             contentDescription = null,
-            tint = if (active) GlassInk else GlassInkDim,
+            tint = ink,
             modifier = Modifier.size(10.dp).align(Alignment.TopEnd),
         )
         }
@@ -3715,6 +3742,38 @@ private fun VocalsNotice(modifier: Modifier = Modifier) {
  * nothing between lines, where nobody is singing. For the room above the
  * title on a phone held sideways.
  */
+/** The line being sung, under the title; a tap opens the lyrics. */
+@Composable
+private fun TitleLyric(
+    lyrics: dev.lelonio.square.data.Lyrics?,
+    positionMs: State<Long>,
+    onClick: () -> Unit,
+) {
+    val line by remember(lyrics) {
+        androidx.compose.runtime.derivedStateOf {
+            val now = positionMs.value
+            lyrics?.takeIf { it.synced }?.lines
+                ?.lastOrNull { (it.startTimeMs ?: Long.MAX_VALUE) <= now }
+                ?.text?.trim().orEmpty()
+        }
+    }
+    // Its height is kept with no line to show, so nothing moves as one comes.
+    Box(
+        Modifier.fillMaxWidth().height(36.dp).padding(top = 10.dp, start = 8.dp, end = 8.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        if (line.isNotEmpty()) Text(
+            "$line  \u203a",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = GlassInkDim,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.clickable(onClick = onClick),
+        )
+    }
+}
+
 @Composable
 private fun SungLine(
     lyrics: dev.lelonio.square.data.Lyrics,
@@ -3884,17 +3943,20 @@ private fun CardToggle(
     size: androidx.compose.ui.unit.Dp,
     onClick: () -> Unit,
 ) {
+    val fill = if (active) toggleFill() else null
     Box(
         Modifier
             .size(size)
             .clip(CircleShape)
+            .background(fill ?: Color.Transparent)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             icon,
             contentDescription = description,
-            tint = Color.White.copy(alpha = if (active) 1f else 0.6f),
+            tint = if (fill != null && fill.luminance() > 0.5f) Color.Black
+            else Color.White.copy(alpha = if (active) 1f else 0.6f),
             modifier = Modifier.size(size * 0.56f),
         )
     }

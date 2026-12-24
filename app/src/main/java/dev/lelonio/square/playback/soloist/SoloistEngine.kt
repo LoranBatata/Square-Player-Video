@@ -1281,7 +1281,16 @@ object SoloistEngine {
      */
     fun setShuffle(on: Boolean) {
         wantShuffle(app, on)
-        connectWork.execute { if (_state.value.active) setShuffleMode(on, false) }
+        // Not the account's player: nothing comes back to say the new mode,
+        // and the button stayed as it was.
+        if (!_state.value.active) _state.update { it.copy(shuffle = on, smartShuffle = false) }
+        connectWork.execute {
+            if (_state.value.active && !setShuffleMode(on, false)) {
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    android.widget.Toast.makeText(app, dev.lelonio.square.R.string.shuffle_failed, android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 
     /** One after another, off the caller's thread: Connect commands Square sends as Spotify's app does. */
@@ -1325,7 +1334,10 @@ object SoloistEngine {
         val device = deviceId ?: return false
         wantShuffle(app, shuffle || smart)
         // Not the account's player: the next play says it; see [setShuffle].
-        if (!_state.value.active && !smart) return true
+        if (!_state.value.active && !smart) {
+            _state.update { it.copy(shuffle = shuffle, smartShuffle = false) }
+            return true
+        }
         val body = JSONObject().put(
             "command",
             JSONObject()
@@ -1340,6 +1352,7 @@ object SoloistEngine {
         repeat(2) { attempt ->
             val sent = runCatching { dev.lelonio.square.nativecore.NativeBridge.remoteCommand(device, body.toString()) }
             if (sent.isSuccess) {
+                _state.update { it.copy(shuffle = shuffle || smart, smartShuffle = smart) }
                 Log.i(TAG, "shuffle mode set: ${if (smart) "smart" else if (shuffle) "on" else "off"}")
                 return true
             }

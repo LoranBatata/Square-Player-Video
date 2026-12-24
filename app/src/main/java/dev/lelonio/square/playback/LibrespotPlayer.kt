@@ -33,7 +33,7 @@ import dev.lelonio.square.nativecore.NativeEvents
  */
 @UnstableApi
 class LibrespotPlayer(
-    context: android.content.Context,
+    private val context: android.content.Context,
     looper: Looper,
     private val queue: PlayQueue,
     /**
@@ -1617,7 +1617,12 @@ class LibrespotPlayer(
     private var smartUnavailableContext: String? = null
 
     suspend fun cycleShuffle() {
-        if (smartLoading || released || isRemotePlayback) return
+        if (released || isRemotePlayback) return
+        // Pressed while the recommendations are still on their way: off, not ignored.
+        if (smartLoading) {
+            shuffleModeEnabled = false
+            return
+        }
         if (queue.smartShuffle) {
             queue.disableSmartShuffle()
             shuffleEnabled = false
@@ -1628,6 +1633,12 @@ class LibrespotPlayer(
         }
         if (!shuffleEnabled) {
             shuffleModeEnabled = true
+            return
+        }
+        val allowed = (this.context.applicationContext as? dev.lelonio.square.SquareApplication)
+            ?.preferences?.smartShuffle?.value != false
+        if (!allowed) {
+            shuffleModeEnabled = false
             return
         }
         val context = queue.contextUri

@@ -126,6 +126,36 @@ class PreferencesStore(context: Context) {
         prefs.edit().putBoolean(KEY_CANVAS, value).apply()
     }
 
+    private val _smartShuffle = MutableStateFlow(prefs.getBoolean("smart_shuffle_allowed", true))
+
+    /** Off, the shuffle button only goes between off and plain shuffle. */
+    val smartShuffle: StateFlow<Boolean> = _smartShuffle.asStateFlow()
+
+    fun setSmartShuffle(value: Boolean) {
+        _smartShuffle.value = value
+        prefs.edit().putBoolean("smart_shuffle_allowed", value).apply()
+    }
+
+    private val _lyricLine = MutableStateFlow(prefs.getBoolean("player_lyric_line", false))
+
+    /** The line being sung, shown under the title in the player. */
+    val lyricLine: StateFlow<Boolean> = _lyricLine.asStateFlow()
+
+    fun setLyricLine(value: Boolean) {
+        _lyricLine.value = value
+        prefs.edit().putBoolean("player_lyric_line", value).apply()
+    }
+
+    private val _toggleColor = MutableStateFlow(prefs.getInt("player_toggle_color", 0))
+
+    /** Behind shuffle and repeat when on: 0 nothing, 1 the cover's accent, else an ARGB colour. */
+    val toggleColor: StateFlow<Int> = _toggleColor.asStateFlow()
+
+    fun setToggleColor(value: Int) {
+        _toggleColor.value = value
+        prefs.edit().putInt("player_toggle_color", value).apply()
+    }
+
     private val _spicyLyricsKey = MutableStateFlow(prefs.getString(KEY_SPICY_LYRICS, null).orEmpty())
 
     /** The listener's own Spicy Lyrics key; blank leaves that source out. */

@@ -64,9 +64,9 @@ object SoloistEngine {
          * at the wrong place, and the time jumped by as much.
          */
         @Volatile
-        var audioAtMs: Double = SoloistAudio.playedAt(
+        var audioAtMs: Double = SoloistAudio.musicAt(
             atMs.coerceIn(System.currentTimeMillis() - ANCHOR_PAST_MS, System.currentTimeMillis()),
-        )
+        ).first
 
         /**
          * Where the song is now: as far on from [positionMs] as the music that

@@ -3631,7 +3631,8 @@ private fun LyricsStage(
                     ) {
                         ClassicLyricsView(
                             lyrics = shown ?: lyrics,
-                            positionMs = heardMs,
+                            position = heardMs,
+                            isPlaying = isPlaying,
                             showTranslation = translated || romanized,
                             onSeek = seekHeard,
                             modifier = Modifier.fillMaxSize(),

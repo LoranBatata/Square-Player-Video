@@ -288,7 +288,7 @@ object SoloistAudio {
         if (!awaitingNew) {
             gapOpen = false
             stamps.sound(before)
-            SoloistEngine.audioBegan(dissolved = false)
+            SoloistEngine.audioBegan(before, dissolved = false)
             return
         }
         if (firstAfterGap < 0) {
@@ -302,7 +302,7 @@ object SoloistAudio {
             gapOpen = false
             awaitingNew = false
             stamps.sound(firstAfterGap)
-            SoloistEngine.audioBegan(dissolved = false)
+            SoloistEngine.audioBegan(firstAfterGap, dissolved = false)
         }
     }
 
@@ -512,8 +512,9 @@ object SoloistAudio {
                 'N' -> {
                     gapOpen = false
                     awaitingNew = false
-                    stamps.sound(playedMs(), surely = true)
-                    SoloistEngine.audioBegan(dissolved = true)
+                    val musicAt = playedMs()
+                    stamps.sound(musicAt, surely = true)
+                    SoloistEngine.audioBegan(musicAt, dissolved = true)
                     newSongHeard.value++
                 }
                 'L' -> {

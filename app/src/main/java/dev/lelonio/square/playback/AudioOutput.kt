@@ -81,6 +81,9 @@ class AudioOutput {
     @Volatile
     private var duckFactor = 1f
 
+    @Volatile
+    private var reverbDuckFactor = 1f
+
     /**
      * Decibels put on what is written as float (Soloist's music, normalised by
      * Soloist to Spotify's target): the listener's normalisation amount, as
@@ -136,7 +139,11 @@ class AudioOutput {
                     duckFactor = factor
                     track?.runCatching {
                         setVolume(currentGain * factor)
-                        if (auxAttached) setAuxEffectSendLevel(ReverbTuning.sendLevel(reverbAmount) * factor)
+                        if (auxAttached) {
+                            setAuxEffectSendLevel(
+                                ReverbTuning.sendLevel(reverbAmount) * factor * reverbDuckFactor,
+                            )
+                        }
                     }
                 }
                 if (factor == target) return@execute
@@ -149,6 +156,20 @@ class AudioOutput {
     private val ducker = java.util.concurrent.Executors.newSingleThreadExecutor { work ->
         Thread(work, "duck").apply { isDaemon = true }
     }
+
+    fun duckReverb(factor: Float) {
+        reverbDuckFactor = factor.coerceIn(0f, 1f)
+        synchronized(this) {
+            if (!auxAttached) return
+            track?.let { output ->
+                runCatching { output.setAuxEffectSendLevel(currentReverbSendLevel()) }
+                    .onFailure { android.util.Log.w(TAG, "reverb duck failed: ${it.message}") }
+            }
+        }
+    }
+
+    private fun currentReverbSendLevel() =
+        ReverbTuning.sendLevel(reverbAmount) * duckFactor * reverbDuckFactor
 
     /**
      * Whether the sink has been told to play.
@@ -299,7 +320,7 @@ class AudioOutput {
             // has to be sent to.
             if (!reverbOnSession) {
                 if (!auxAttached) auxAttached = output.attachAuxEffect(effect.id) == AudioTrack.SUCCESS
-                output.setAuxEffectSendLevel(ReverbTuning.sendLevel(amount) * duckFactor)
+                output.setAuxEffectSendLevel(currentReverbSendLevel())
             }
             if (fresh) android.util.Log.i(TAG, "reverb on at $amount, id ${effect.id}")
         }.onFailure { android.util.Log.w(TAG, "reverb not applied: ${it.message}") }

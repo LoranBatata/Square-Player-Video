@@ -58,12 +58,10 @@ fun ClassicLyricsView(
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
     showTranslation: Boolean = false,
-    /** Where the song is heard to be at this very moment, when that is known. */
-    live: () -> Long? = { null },
     onSeek: (Long) -> Unit,
 ) {
     val speed by dev.lelonio.square.playback.AudioEffects.speed.collectAsState()
-    val positionMs = rememberSmoothPosition(position, isPlaying, lyrics, speed, live)
+    val positionMs = rememberSmoothPosition(position, isPlaying, lyrics, speed)
     val listState = remember(lyrics) { LazyListState() }
     // Read as a derived value, so only a change of line recomposes the list.
     val activeLine by remember(lyrics, positionMs) {

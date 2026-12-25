@@ -147,15 +147,12 @@ fun NewScreen(
             }
             byDay.forEach { (day, releases) ->
                 item(key = "day $day", contentType = "day") {
-                    Text(
-                        dayLabel(day),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = InkDim,
-                        modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 4.dp),
-                    )
+                    Heading(dayLabel(day))
                 }
                 items(releases, key = { "followed ${it.first.uri}" }, contentType = { "release" }) { (item, _) ->
-                    ReleaseRow(item) { onOpen(item) }
+                    BoxWithConstraints(Modifier.padding(horizontal = 20.dp).padding(bottom = 22.dp)) {
+                        HeroCard(item, maxWidth, fromFollowed = true, showTag = false) { onOpen(item) }
+                    }
                 }
             }
             if (followed.loading && followed.albums.isEmpty()) {
@@ -274,24 +271,6 @@ private fun dayLabel(day: String): String = runCatching {
     }
 }.getOrDefault(day)
 
-@Composable
-private fun ReleaseRow(item: SearchItem, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().pressable(onClick).padding(horizontal = 20.dp, vertical = 6.dp),
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-    ) {
-        Artwork(
-            url = item.artworkUrl,
-            title = item.title,
-            modifier = Modifier.size(56.dp),
-        )
-        Column(Modifier.padding(start = 12.dp).weight(1f)) {
-            Text(item.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(item.subtitle, style = MaterialTheme.typography.bodyMedium, color = InkDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
 /** How many outlines stand in for the rows that are coming. */
 private const val SKELETON_ROWS = 3
 
@@ -331,11 +310,17 @@ private fun HeroPager(
 }
 
 @Composable
-private fun HeroCard(item: SearchItem, width: Dp, fromFollowed: Boolean, onClick: () -> Unit) {
+private fun HeroCard(
+    item: SearchItem,
+    width: Dp,
+    fromFollowed: Boolean,
+    showTag: Boolean = true,
+    onClick: () -> Unit,
+) {
     dev.lelonio.square.ui.perf.PrefetchPageTint(item.uri, item.title)
     val shape = RoundedCornerShape(14.dp)
     Column(Modifier.width(width)) {
-        Text(
+        if (showTag) Text(
             stringResource(if (fromFollowed) R.string.new_release_followed_tag else R.string.new_release_tag).uppercase(),
             style = MaterialTheme.typography.labelSmall,
             fontSize = 11.sp,

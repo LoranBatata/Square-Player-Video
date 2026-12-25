@@ -3826,7 +3826,7 @@ private fun TitleLyric(
 ) {
     // Its height is kept with no line to show, so nothing moves as one comes.
     Box(
-        Modifier.fillMaxWidth().height(72.dp).clipToBounds().padding(horizontal = 8.dp),
+        Modifier.fillMaxWidth().height(52.dp).clipToBounds().padding(horizontal = 8.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         if (lyrics == null || !lyrics.synced) return@Box
@@ -3849,7 +3849,7 @@ private fun TitleLyric(
         }
         val current = line ?: return@Box
         CompositionLocalProvider(
-            LocalLyricVisualSettings provides LyricVisualSettings(jumpStrength = 0.3f, lyricsSize = 0.55f),
+            LocalLyricVisualSettings provides LyricVisualSettings(jumpStrength = 0.3f, lyricsSize = 0.42f),
         ) {
             Box(Modifier.clickable(onClick = onClick)) {
                 if (syncMode != dev.lelonio.square.data.PreferencesStore.LyricsSyncMode.LINE && current.words.isNotEmpty()) {

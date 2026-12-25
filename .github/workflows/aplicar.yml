@@ -1,0 +1,31 @@
+name: Aplicar atualizacao
+
+on:
+  push:
+    paths: [atualizacao.zip]
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  aplicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Aplicar e compilar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          unzip -o atualizacao.zip
+          rm -rf app/src/main/res/values-*
+          rm atualizacao.zip
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A app
+          git add -u
+          git commit -m "Atualizacao: player, ajustes e debloat"
+          git push
+          gh workflow run build.yml --ref "$GITHUB_REF_NAME"

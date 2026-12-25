@@ -1,5 +1,7 @@
 package dev.lelonio.square.ui.player
 
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.luminance
 import dev.lelonio.square.ui.components.GlassChoiceMenu
 import dev.lelonio.square.ui.components.copyFrame
@@ -747,7 +749,7 @@ fun PlayerScreen(
     // which on a page meant to be read from across the room is the page going
     // away. Only while it plays: paused, the phone sleeps as it would anyway.
     val hostView = androidx.compose.ui.platform.LocalView.current
-    val keepAwake = lyricsReading && state.wantsPlay
+    val keepAwake = (lyricsReading || videoAlone) && state.wantsPlay
     DisposableEffect(hostView, keepAwake) {
         if (keepAwake) hostView.keepScreenOn = true
         onDispose { if (keepAwake) hostView.keepScreenOn = false }
@@ -1273,11 +1275,36 @@ fun PlayerScreen(
             }
         }
 
+        // Read from inside a gesture that is set up once.
+        val likeNow by androidx.compose.runtime.rememberUpdatedState {
+            if (!inLikedSongs) onToggleLike?.invoke()
+            Unit
+        }
+        val tapScope = androidx.compose.runtime.rememberCoroutineScope()
+        var heartBurst by remember { mutableStateOf(0) }
+        var heartShown by remember { mutableStateOf(false) }
+        LaunchedEffect(heartBurst) {
+            if (heartBurst == 0) return@LaunchedEffect
+            heartShown = true
+            kotlinx.coroutines.delay(700)
+            heartShown = false
+        }
+
         CompositionLocalProvider(
             LocalContentColor provides GlassInk,
             // The Mix's light in the play button takes the colours under it.
             LocalMixColors provides (auraColors.takeIf { it.isNotEmpty() } ?: listOfNotNull(coverAccent)),
         ) {
+            if (heartShown) {
+                Box(Modifier.fillMaxSize().zIndex(10f), contentAlignment = Alignment.Center) {
+                    Icon(
+                        PhosphorIcons.Fill.Heart,
+                        contentDescription = null,
+                        tint = SavedInk,
+                        modifier = Modifier.size(96.dp),
+                    )
+                }
+            }
             DismissibleScreen(onDismiss = onCollapse, modifier = Modifier.fillMaxSize()) {
                 Column(
                     Modifier
@@ -1292,15 +1319,50 @@ fun PlayerScreen(
                         // while it does. On the way back up, so the stage has
                         // said whether the press was on the lyrics.
                         .pointerInput(Unit) {
+                            var held: androidx.compose.ui.geometry.Offset? = null
+                            var lastTap = 0L
+                            var wake: kotlinx.coroutines.Job? = null
                             awaitPointerEventScope {
                                 while (true) {
                                     val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Final)
-                                    if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Press) {
-                                        if (!(lyricsAlone && pressOnLyrics) && !(videoAlone && pressOnCompact)) {
-                                            lastTouch = android.os.SystemClock.uptimeMillis()
+                                    val at = event.changes.firstOrNull()?.position
+                                    val now = android.os.SystemClock.uptimeMillis()
+                                    when (event.type) {
+                                        androidx.compose.ui.input.pointer.PointerEventType.Press -> {
+                                            if (videoAlone && !pressOnCompact) {
+                                                // May be the first of two taps: wait and see.
+                                                held = at
+                                                wake?.cancel()
+                                            } else if (!(lyricsAlone && pressOnLyrics) && !(videoAlone && pressOnCompact)) {
+                                                lastTouch = now
+                                            }
+                                            pressOnLyrics = false
+                                            pressOnCompact = false
                                         }
-                                        pressOnLyrics = false
-                                        pressOnCompact = false
+                                        androidx.compose.ui.input.pointer.PointerEventType.Move -> {
+                                            val from = held
+                                            if (from != null && at != null &&
+                                                (at - from).getDistance() > viewConfiguration.touchSlop
+                                            ) {
+                                                held = null
+                                                lastTouch = now
+                                            }
+                                        }
+                                        androidx.compose.ui.input.pointer.PointerEventType.Release -> {
+                                            if (held == null) continue
+                                            held = null
+                                            if (now - lastTap < viewConfiguration.doubleTapTimeoutMillis + 100) {
+                                                lastTap = 0L
+                                                likeNow()
+                                                heartBurst++
+                                            } else {
+                                                lastTap = now
+                                                wake = tapScope.launch {
+                                                    kotlinx.coroutines.delay(viewConfiguration.doubleTapTimeoutMillis + 100)
+                                                    lastTouch = android.os.SystemClock.uptimeMillis()
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -2095,7 +2157,7 @@ fun PlayerScreen(
                             val preferences = (context.applicationContext as dev.lelonio.square.SquareApplication).preferences
                             val lyricLine by preferences.lyricLine.collectAsStateWithLifecycle()
                             if (lyricLine && !sideways && panel == PlayerPanel.NONE) {
-                                TitleLyric(lyrics, positionMs) { panel = PlayerPanel.LYRICS }
+                                TitleLyric(lyrics, positionMs, state.isPlaying) { panel = PlayerPanel.LYRICS }
                             }
                             // Tighter on its side, where the column is short.
                             Spacer(Modifier.height(if (sideways) 10.dp else 18.dp))
@@ -2150,6 +2212,12 @@ fun PlayerScreen(
                         }
 
                         // All that stays over a Canvas left alone.
+                        val compactPreferences = (androidx.compose.ui.platform.LocalContext.current.applicationContext
+                            as dev.lelonio.square.SquareApplication).preferences
+                        val videoLyric by compactPreferences.videoLyric.collectAsStateWithLifecycle()
+                        if (videoAlone && videoLyric) {
+                            TitleLyric(lyrics, positionMs, state.isPlaying) {}
+                        }
                         Row(
                             Modifier
                                 .retreat { if (videoStage) 1f - chrome else 0f }
@@ -3420,9 +3488,6 @@ private fun LyricsStage(
     val heardMs = remember(positionMs) {
         androidx.compose.runtime.derivedStateOf { (positionMs.value - delayMs).coerceAtLeast(0L) }
     }
-    val live: () -> Long? = {
-        dev.lelonio.square.playback.HeardPosition.now()?.let { (it - delayMs).coerceAtLeast(0L) }
-    }
     val seekHeard: (Long) -> Unit = { onSeek((it + delayMs).coerceAtLeast(0L)) }
 
     // Off when a song starts: turning it on is asking to read this one.
@@ -3566,9 +3631,7 @@ private fun LyricsStage(
                     ) {
                         ClassicLyricsView(
                             lyrics = shown ?: lyrics,
-                            position = heardMs,
-                            isPlaying = isPlaying,
-                            live = live,
+                            positionMs = heardMs,
                             showTranslation = translated || romanized,
                             onSeek = seekHeard,
                             modifier = Modifier.fillMaxSize(),
@@ -3583,7 +3646,6 @@ private fun LyricsStage(
                             lyrics = shown ?: lyrics,
                             positionMs = heardMs,
                             isPlaying = isPlaying,
-                            live = live,
                             showTranslation = translated || romanized,
                             syncMode = syncMode,
                             multiActiveLines = multiActiveLines,
@@ -3748,35 +3810,63 @@ private fun VocalsNotice(modifier: Modifier = Modifier) {
  * nothing between lines, where nobody is singing. For the room above the
  * title on a phone held sideways.
  */
-/** The line being sung, under the title; a tap opens the lyrics. */
+/** The line being sung, under the title, lit as on the lyrics page; a tap opens it. */
 @Composable
 private fun TitleLyric(
     lyrics: dev.lelonio.square.data.Lyrics?,
     positionMs: State<Long>,
+    isPlaying: Boolean,
     onClick: () -> Unit,
 ) {
-    val line by remember(lyrics) {
-        androidx.compose.runtime.derivedStateOf {
-            val now = positionMs.value
-            lyrics?.takeIf { it.synced }?.lines
-                ?.lastOrNull { (it.startTimeMs ?: Long.MAX_VALUE) <= now }
-                ?.text?.trim().orEmpty()
-        }
-    }
     // Its height is kept with no line to show, so nothing moves as one comes.
     Box(
-        Modifier.fillMaxWidth().height(36.dp).padding(top = 10.dp, start = 8.dp, end = 8.dp),
+        Modifier.fillMaxWidth().height(72.dp).clipToBounds().padding(horizontal = 8.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        if (line.isNotEmpty()) Text(
-            "$line  \u203a",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = GlassInkDim,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.clickable(onClick = onClick),
-        )
+        if (lyrics == null || !lyrics.synced) return@Box
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val preferences = (context.applicationContext as dev.lelonio.square.SquareApplication).preferences
+        val syncMode by preferences.lyricsSyncMode.collectAsStateWithLifecycle()
+        val output = rememberAudioOutput()
+        val offsets by preferences.lyricsOffsets.collectAsStateWithLifecycle()
+        val delayMs by androidx.compose.runtime.rememberUpdatedState((offsets[output.key] ?: 0).toLong())
+        val heardMs = remember(positionMs) {
+            androidx.compose.runtime.derivedStateOf { (positionMs.value - delayMs).coerceAtLeast(0L) }
+        }
+        val speed by dev.lelonio.square.playback.AudioEffects.speed.collectAsStateWithLifecycle()
+        val progress = rememberSmoothPosition(heardMs, isPlaying, lyrics, speed)
+        val lines = remember(lyrics) { prepareAnimatedLines(lyrics) }
+        val line by remember(lines, progress) {
+            androidx.compose.runtime.derivedStateOf {
+                lines.lastOrNull { !it.isBackground && (it.startTimeMs ?: Long.MAX_VALUE) <= progress.value }
+            }
+        }
+        val current = line ?: return@Box
+        CompositionLocalProvider(
+            LocalLyricVisualSettings provides LyricVisualSettings(jumpStrength = 0.3f, lyricsSize = 0.55f),
+        ) {
+            Box(Modifier.clickable(onClick = onClick)) {
+                if (syncMode != dev.lelonio.square.data.PreferencesStore.LyricsSyncMode.LINE && current.words.isNotEmpty()) {
+                    // Keyed, so one line's animation is not carried into the next.
+                    androidx.compose.runtime.key(current) {
+                        SyllableSyncLine(
+                            line = current,
+                            syncMode = syncMode,
+                            progressProvider = { progress.value },
+                        )
+                    }
+                } else {
+                    Text(
+                        current.text.trim(),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = GlassInk,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
     }
 }
 

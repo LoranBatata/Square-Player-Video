@@ -38,12 +38,7 @@ class LanguageStore(context: Context) {
      * Falls back to English rather than to Italian: an unknown phone language
      * gets the same answer as the app's own base locale.
      */
-    fun language(): String {
-        val chosen = _tag.value
-        if (chosen.isNotEmpty()) return chosen.substringBefore('-')
-        val locale = systemLocale()
-        return locale.language.takeIf { it.isNotEmpty() } ?: "en"
-    }
+    fun language(): String = "pt"
 
     fun set(tag: String) {
         _tag.value = tag

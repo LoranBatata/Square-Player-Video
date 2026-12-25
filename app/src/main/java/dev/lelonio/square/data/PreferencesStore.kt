@@ -136,6 +136,16 @@ class PreferencesStore(context: Context) {
         prefs.edit().putBoolean("smart_shuffle_allowed", value).apply()
     }
 
+    private val _videoLyric = MutableStateFlow(prefs.getBoolean("player_video_lyric", false))
+
+    /** The sung line kept over a Canvas left alone. */
+    val videoLyric: StateFlow<Boolean> = _videoLyric.asStateFlow()
+
+    fun setVideoLyric(value: Boolean) {
+        _videoLyric.value = value
+        prefs.edit().putBoolean("player_video_lyric", value).apply()
+    }
+
     private val _lyricLine = MutableStateFlow(prefs.getBoolean("player_lyric_line", false))
 
     /** The line being sung, shown under the title in the player. */

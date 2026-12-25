@@ -734,22 +734,6 @@ fun SettingsScreen(
 
         if (shown == SettingsPage.Downloads && "cleanup" in openGroups) groupEnd(Group.CLEANUP)
 
-        if (shown == SettingsPage.App) groupHeading(Group.LANGUAGE, open = "language" in openGroups) { toggleGroup("language") }
-
-        if (shown == SettingsPage.App && "language" in openGroups) groupItem("language", Group.LANGUAGE) {
-            Section(stringResource(R.string.language)) {
-                AppLanguages.forEachIndexed { index, (tag, name) ->
-                    if (index > 0) RowDivider()
-                    ChoiceRow(
-                        label = name.ifEmpty { stringResource(R.string.system_language) },
-                        selected = tag == language,
-                    ) { onLanguage(tag) }
-                }
-            }
-        }
-
-        if (shown == SettingsPage.App && "language" in openGroups) groupEnd(Group.LANGUAGE)
-
         if (shown == SettingsPage.App) groupHeading(Group.APPEARANCE, open = "appearance" in openGroups) { toggleGroup("appearance") }
 
         // Light or dark, whatever the phone is.
@@ -1865,6 +1849,7 @@ private fun CanvasSection(backdrop: Backdrop) {
     val lyricLine by store.lyricLine.collectAsStateWithLifecycle()
     val toggleColor by store.toggleColor.collectAsStateWithLifecycle()
     val smartShuffle by store.smartShuffle.collectAsStateWithLifecycle()
+    val videoLyric by store.videoLyric.collectAsStateWithLifecycle()
     Section(stringResource(R.string.player_section)) {
         DownloadSwitch(
             label = stringResource(R.string.smart_shuffle),
@@ -1878,6 +1863,13 @@ private fun CanvasSection(backdrop: Backdrop) {
             checked = lyricLine,
             backdrop = backdrop,
             onChange = store::setLyricLine,
+        )
+        RowDivider()
+        DownloadSwitch(
+            label = stringResource(R.string.player_video_lyric),
+            checked = videoLyric,
+            backdrop = backdrop,
+            onChange = store::setVideoLyric,
         )
     }
     Section(stringResource(R.string.toggle_color)) {

@@ -113,15 +113,17 @@ fun NewScreen(
             )
         }
     }
-    val heroFollowed = remember(followedItems) { followedItems.take(HERO_CARDS) }
-    val heroItems = remember(heroFollowed, page.hero) {
-        val taken = heroFollowed.mapTo(mutableSetOf()) { it.uri }
-        heroFollowed + page.hero.filter { it.uri !in taken }.take(HERO_CARDS - heroFollowed.size)
+    val byDay = remember(followed.albums, followedItems) {
+        followed.albums.zip(followedItems)
+            .map { (album, item) -> item to album.releaseDate.orEmpty() }
+            .distinctBy { it.first.uri }
+            .sortedByDescending { it.second }
+            .groupBy { it.second }
+            .toList()
     }
-    val heroFollowedUris = remember(heroFollowed) { heroFollowed.mapTo(mutableSetOf()) { it.uri } }
-    val shelfFollowed = remember(followedItems, heroFollowedUris) {
-        followedItems.filter { it.uri !in heroFollowedUris }
-    }
+    // The big cards are the catalogue's: the followed ones have their list.
+    val heroItems = page.hero.take(HERO_CARDS)
+    val heroFollowedUris = emptySet<String>()
 
     LazyColumn(
         contentPadding = PaddingValues(
@@ -137,35 +139,26 @@ fun NewScreen(
             )
         }
 
-        if (heroItems.isNotEmpty()) {
-            item(contentType = "hero") { Piece { HeroPager(heroItems, heroFollowedUris, onOpen) } }
-        }
-
-        if (page.songs.isNotEmpty()) {
-            item(contentType = "songsHeading") {
-                Heading(stringResource(R.string.new_songs), more = true)
-            }
-            item(contentType = "songs") { SongPages(page.songs, onSongMenu, onPlaySong) }
-        }
-
-        // The listener's own shows, after the music: a page of what is new is
-        // a page of what is new to them, and these are new to nobody else.
-        if (episodes.isNotEmpty()) {
-            item(contentType = "episodesHeading") {
-                Heading(stringResource(R.string.new_episodes), more = true)
-            }
-            item(contentType = "episodes") { SongPages(episodes, onSongMenu, onPlayEpisode) }
-        }
-
+        // First on the page: the followed artists' releases, one under the
+        // other, by the day they came out.
         if (followed.albums.isNotEmpty() || followed.error != null || followed.loaded || followed.loading) {
             item(key = "followedHeading", contentType = "shelfHeading") {
                 Heading(stringResource(R.string.new_from_followed_artists))
             }
-            if (shelfFollowed.isNotEmpty()) {
-                item(key = "followedShelf", contentType = "shelfRow") {
-                    Shelf(shelfFollowed, onOpen)
+            byDay.forEach { (day, releases) ->
+                item(key = "day $day", contentType = "day") {
+                    Text(
+                        dayLabel(day),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = InkDim,
+                        modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 4.dp),
+                    )
                 }
-            } else if (followed.loading && followed.albums.isEmpty()) {
+                items(releases, key = { "followed ${it.first.uri}" }, contentType = { "release" }) { (item, _) ->
+                    ReleaseRow(item) { onOpen(item) }
+                }
+            }
+            if (followed.loading && followed.albums.isEmpty()) {
                 item(key = "followedSkeleton", contentType = "skeleton") { SkeletonRow() }
             }
             if (followed.error != null || followed.failedArtists > 0 || (followed.loaded && followed.albums.isEmpty())) {
@@ -192,6 +185,26 @@ fun NewScreen(
                     }
                 }
             }
+        }
+
+        if (heroItems.isNotEmpty()) {
+            item(contentType = "hero") { Piece { HeroPager(heroItems, heroFollowedUris, onOpen) } }
+        }
+
+        if (page.songs.isNotEmpty()) {
+            item(contentType = "songsHeading") {
+                Heading(stringResource(R.string.new_songs), more = true)
+            }
+            item(contentType = "songs") { SongPages(page.songs, onSongMenu, onPlaySong) }
+        }
+
+        // The listener's own shows, after the music: a page of what is new is
+        // a page of what is new to them, and these are new to nobody else.
+        if (episodes.isNotEmpty()) {
+            item(contentType = "episodesHeading") {
+                Heading(stringResource(R.string.new_episodes), more = true)
+            }
+            item(contentType = "episodes") { SongPages(episodes, onSongMenu, onPlayEpisode) }
         }
 
         // The outline of what is coming, while it is coming.
@@ -247,6 +260,34 @@ fun NewScreen(
                 Heading(stringResource(R.string.new_releases_title), more = true)
             }
             item(contentType = "recent") { Shelf(page.recent, onOpen) }
+        }
+    }
+}
+
+private fun dayLabel(day: String): String = runCatching {
+    val date = java.time.LocalDate.parse(day)
+    val today = java.time.LocalDate.now()
+    when (date) {
+        today -> "Hoje"
+        today.minusDays(1) -> "Ontem"
+        else -> date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM", java.util.Locale("pt", "BR")))
+    }
+}.getOrDefault(day)
+
+@Composable
+private fun ReleaseRow(item: SearchItem, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().pressable(onClick).padding(horizontal = 20.dp, vertical = 6.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        Artwork(
+            url = item.artworkUrl,
+            title = item.title,
+            modifier = Modifier.size(56.dp),
+        )
+        Column(Modifier.padding(start = 12.dp).weight(1f)) {
+            Text(item.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.subtitle, style = MaterialTheme.typography.bodyMedium, color = InkDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

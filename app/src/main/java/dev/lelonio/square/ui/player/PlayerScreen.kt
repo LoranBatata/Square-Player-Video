@@ -3488,6 +3488,9 @@ private fun LyricsStage(
     val heardMs = remember(positionMs) {
         androidx.compose.runtime.derivedStateOf { (positionMs.value - delayMs).coerceAtLeast(0L) }
     }
+    val live: () -> Long? = {
+        dev.lelonio.square.playback.HeardPosition.now()?.let { (it - delayMs).coerceAtLeast(0L) }
+    }
     val seekHeard: (Long) -> Unit = { onSeek((it + delayMs).coerceAtLeast(0L)) }
 
     // Off when a song starts: turning it on is asking to read this one.
@@ -3633,6 +3636,7 @@ private fun LyricsStage(
                             lyrics = shown ?: lyrics,
                             position = heardMs,
                             isPlaying = isPlaying,
+                            live = live,
                             showTranslation = translated || romanized,
                             onSeek = seekHeard,
                             modifier = Modifier.fillMaxSize(),
@@ -3647,6 +3651,7 @@ private fun LyricsStage(
                             lyrics = shown ?: lyrics,
                             positionMs = heardMs,
                             isPlaying = isPlaying,
+                            live = live,
                             showTranslation = translated || romanized,
                             syncMode = syncMode,
                             multiActiveLines = multiActiveLines,

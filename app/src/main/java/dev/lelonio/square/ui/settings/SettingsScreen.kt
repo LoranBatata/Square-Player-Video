@@ -1850,7 +1850,23 @@ private fun CanvasSection(backdrop: Backdrop) {
     val toggleColor by store.toggleColor.collectAsStateWithLifecycle()
     val smartShuffle by store.smartShuffle.collectAsStateWithLifecycle()
     val videoLyric by store.videoLyric.collectAsStateWithLifecycle()
+    val stageButtons by store.stageButtons.collectAsStateWithLifecycle()
+    val titleGlass by store.titleGlass.collectAsStateWithLifecycle()
     Section(stringResource(R.string.player_section)) {
+        DownloadSwitch(
+            label = stringResource(R.string.player_stage_buttons),
+            checked = stageButtons,
+            backdrop = backdrop,
+            onChange = store::setStageButtons,
+        )
+        RowDivider()
+        DownloadSwitch(
+            label = stringResource(R.string.player_title_glass),
+            checked = titleGlass,
+            backdrop = backdrop,
+            onChange = store::setTitleGlass,
+        )
+        RowDivider()
         DownloadSwitch(
             label = stringResource(R.string.smart_shuffle),
             checked = smartShuffle,
@@ -1871,6 +1887,19 @@ private fun CanvasSection(backdrop: Backdrop) {
             backdrop = backdrop,
             onChange = store::setVideoLyric,
         )
+    }
+    val shareRadioPlace by store.shareRadioPlace.collectAsStateWithLifecycle()
+    Section(stringResource(R.string.share_radio_place)) {
+        listOf(
+            R.string.share_radio_title,
+            R.string.share_radio_top,
+            R.string.share_radio_hidden,
+        ).forEachIndexed { value, label ->
+            if (value > 0) RowDivider()
+            ChoiceRow(label = stringResource(label), selected = shareRadioPlace == value) {
+                store.setShareRadioPlace(value)
+            }
+        }
     }
     Section(stringResource(R.string.toggle_color)) {
         listOf(

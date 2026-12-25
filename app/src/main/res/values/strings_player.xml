@@ -13,4 +13,10 @@
     <string name="toggle_color_orange">Laranja</string>
     <string name="shuffle_failed">Não foi possível mudar o aleatório. Tente de novo.</string>
     <string name="player_video_lyric">Letra no modo vídeo</string>
+    <string name="player_stage_buttons">Botões de vídeo e qualidade do áudio</string>
+    <string name="player_title_glass">Vidro atrás do título da música</string>
+    <string name="share_radio_place">Botões de compartilhar e rádio</string>
+    <string name="share_radio_title">Junto do título</string>
+    <string name="share_radio_top">No topo, ao lado dos aparelhos</string>
+    <string name="share_radio_hidden">Escondidos</string>
 </resources>

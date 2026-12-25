@@ -36,45 +36,15 @@ fun SquareTitle(
     modifier: Modifier = Modifier,
     color: Color = Ink,
 ) {
-    val letters = text.uppercase()
-    if (letters.any { it != ' ' && it !in TITLE_GLYPHS }) {
-        val size = with(LocalDensity.current) { (height * 1.35f).toSp() }
-        Text(letters, modifier = modifier, color = color, fontSize = size, fontWeight = FontWeight.Bold)
-        return
-    }
-    // The wordmark's box is 12 units over 10-unit capitals; this one keeps
-    // 3 units over them for the accents, and the Q's tail below.
-    val unit = height / 10f
-    val width = unit * (letters.length * ADVANCE - (ADVANCE - 6f) + STROKE)
-    Canvas(
-        modifier
-            .semantics {
-                heading()
-                contentDescription = text
-            }
-            .height(unit * (ABOVE + 12f))
-            .width(width),
-    ) {
-        val u = size.height / (ABOVE + 12f)
-        val stroke = u * STROKE
-        val path = Path()
-        letters.forEachIndexed { index, char ->
-            val glyph = TITLE_GLYPHS[char] ?: return@forEachIndexed
-            val originX = index * ADVANCE * u + stroke / 2f
-            glyph.forEach { points ->
-                points.forEachIndexed { at, (gx, gy) ->
-                    val x = originX + gx * u
-                    val y = (gy + ABOVE) * u
-                    if (at == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                }
-            }
-        }
-        drawPath(
-            path,
-            color = color,
-            style = Stroke(width = stroke, cap = StrokeCap.Square, join = StrokeJoin.Miter),
-        )
-    }
+    val size = with(LocalDensity.current) { (height * 1.45f).toSp() }
+    Text(
+        text,
+        modifier = modifier.semantics { heading() },
+        color = color,
+        fontSize = size,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+    )
 }
 
 /** The wordmark's advance and stroke, in grid units. */

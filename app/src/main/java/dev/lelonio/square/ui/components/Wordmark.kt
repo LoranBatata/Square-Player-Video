@@ -1,5 +1,7 @@
 package dev.lelonio.square.ui.components
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -45,31 +47,15 @@ fun SquareWordmark(
     modifier: Modifier = Modifier,
     color: Color = Ink,
 ) {
-    Canvas(
-        modifier
-            .height(height)
-            // 6 glyphs on a 9.5-unit advance, over a 12-unit box.
-            .width(height * (6f * 9.5f / 12f)),
-    ) {
-        val unit = size.height / 12f
-        // The stroke stays near one unit and the advance well over the glyph
-        // width, or the counters close up and the word turns into a dark block.
-        val stroke = unit * 1.15f
-        val path = Path()
-        GLYPHS.forEachIndexed { index, lines ->
-            val originX = index * 9.5f * unit + stroke / 2f
-            lines.forEach { points ->
-                points.forEachIndexed { at, (gx, gy) ->
-                    val x = originX + gx * unit
-                    val y = gy * unit + stroke / 2f
-                    if (at == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                }
-            }
-        }
-        drawPath(
-            path,
+    val size = with(androidx.compose.ui.platform.LocalDensity.current) { height.toSp() }
+    Box(modifier.height(height), contentAlignment = Alignment.CenterStart) {
+        androidx.compose.material3.Text(
+            "Square",
+            modifier = Modifier.wrapContentHeight(unbounded = true),
             color = color,
-            style = Stroke(width = stroke, cap = StrokeCap.Square, join = StrokeJoin.Miter),
+            fontSize = size,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
         )
     }
 }

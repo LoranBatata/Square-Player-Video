@@ -1374,7 +1374,24 @@ fun PlayerScreen(
                     // half on its side, where the video, devices and the way
                     // down would otherwise be missing.
                     val topBar: @Composable (Modifier) -> Unit = { barModifier ->
+                    val barContext = androidx.compose.ui.platform.LocalContext.current
+                    val barPlace by (barContext.applicationContext as dev.lelonio.square.SquareApplication)
+                        .preferences.shareRadioPlace.collectAsStateWithLifecycle()
+                    val barLink = state.mediaId?.let { songLink(it) }
                     TopBar(
+                        onShare = barLink?.takeIf { barPlace == 1 }?.let { link ->
+                            {
+                                barContext.startActivity(
+                                    android.content.Intent.createChooser(
+                                        android.content.Intent(android.content.Intent.ACTION_SEND)
+                                            .setType("text/plain")
+                                            .putExtra(android.content.Intent.EXTRA_TEXT, link),
+                                        null,
+                                    ),
+                                )
+                            }
+                        },
+                        onRadio = onRadio.takeIf { barPlace == 1 },
                         backdrop = upperBackdrop,
                         panel = panel,
                         source = state.source,
@@ -1834,10 +1851,17 @@ fun PlayerScreen(
                             tween(STAGE_FADE_MS * 2),
                             label = "gapBelowStage",
                         )
+                        val lookPreferences = (androidx.compose.ui.platform.LocalContext.current.applicationContext
+                            as dev.lelonio.square.SquareApplication).preferences
+                        val stageButtons by lookPreferences.stageButtons.collectAsStateWithLifecycle()
+                        val titleGlass by lookPreferences.titleGlass.collectAsStateWithLifecycle()
+                        // A podcast keeps its speed button, and with it the row.
+                        val noStageRow = !stageButtons &&
+                            !dev.lelonio.square.data.SpotifyPodcasts.isPodcast(state.mediaId)
                         val videoRowHeight by androidx.compose.animation.core.animateDpAsState(
                             // On its side the room is the controls': the
                             // video is one tap away at the top right.
-                            if (panelOpen || sideways) 0.dp else VIDEO_ROW_HEIGHT,
+                            if (panelOpen || sideways || (noStageRow && !videoMode)) 0.dp else VIDEO_ROW_HEIGHT,
                             tween(STAGE_FADE_MS * 2),
                             label = "videoRowHeight",
                         )
@@ -1914,7 +1938,7 @@ fun PlayerScreen(
                             }
                         }
                         androidx.compose.animation.AnimatedVisibility(
-                            visible = videoFileId != null && !panelOpen && !sideways && !videoAlone,
+                            visible = videoFileId != null && (stageButtons || videoMode) && !panelOpen && !sideways && !videoAlone,
                             enter = fadeIn(tween(260)) + scaleIn(tween(260), initialScale = 0.9f),
                             exit = fadeOut(tween(180)) + scaleOut(tween(180), targetScale = 0.92f),
                         ) {
@@ -1954,7 +1978,7 @@ fun PlayerScreen(
                         val fromDownload by dev.lelonio.square.playback.StreamQuality.downloaded
                             .collectAsStateWithLifecycle()
                         androidx.compose.animation.AnimatedVisibility(
-                            visible = streamLabel != null && !panelOpen && !sideways && !videoAlone,
+                            visible = stageButtons && streamLabel != null && !panelOpen && !sideways && !videoAlone,
                             enter = fadeIn(tween(260)) + scaleIn(tween(260), initialScale = 0.9f),
                             exit = fadeOut(tween(180)) + scaleOut(tween(180), targetScale = 0.92f),
                         ) {
@@ -2010,7 +2034,7 @@ fun PlayerScreen(
                                 .onGloballyPositioned { if (chrome == 1f) lowerTop = it.boundsInWindow().top }
                                 .sharedPill(sharedScope, animatedScope),
                         ) {
-                            GlassSurface(
+                            if (titleGlass) GlassSurface(
                                 backdrop = lowerBackdrop,
                                 shape = RoundedCornerShape(50),
                                 modifier = Modifier.matchParentSize(),
@@ -2019,7 +2043,13 @@ fun PlayerScreen(
                                 blend = chromeAtRest,
                             ) {}
                             Row(
-                                Modifier.padding(start = 22.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
+                                // With no capsule, in line with the bar below.
+                                Modifier.padding(
+                                    start = if (titleGlass) 22.dp else 8.dp,
+                                    end = if (titleGlass) 10.dp else 0.dp,
+                                    top = 12.dp,
+                                    bottom = 12.dp,
+                                ),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 TitleBlock(
@@ -2040,7 +2070,9 @@ fun PlayerScreen(
                                 // a network too. A file of the phone's has none to give.
                                 val shareContext = androidx.compose.ui.platform.LocalContext.current
                                 val shareLink = state.mediaId?.let { songLink(it) }
-                                if (shareLink != null) {
+                                val place by (shareContext.applicationContext as dev.lelonio.square.SquareApplication)
+                                    .preferences.shareRadioPlace.collectAsStateWithLifecycle()
+                                if (place == 0 && shareLink != null) {
                                     RoundGlassButton(
                                         backdrop = lowerBackdrop,
                                         size = 40.dp,
@@ -2066,7 +2098,7 @@ fun PlayerScreen(
                                 }
                                 // A station built from this track, the way the
                                 // official client's own radio button does it.
-                                if (onRadio != null) {
+                                if (place == 0 && onRadio != null) {
                                     RoundGlassButton(
                                         backdrop = lowerBackdrop,
                                         size = 40.dp,
@@ -2707,6 +2739,9 @@ private fun TopBar(
     modifier: Modifier = Modifier,
     /** The DJ's queue: the source is marked as the DJ's; see DjMark. */
     dj: Boolean = false,
+    /** Share and radio, when the listener keeps them up here. */
+    onShare: (() -> Unit)? = null,
+    onRadio: (() -> Unit)? = null,
 ) {
     Row(
         modifier
@@ -2719,6 +2754,9 @@ private fun TopBar(
                 Icon(PhosphorIcons.Regular.CaretDown, contentDescription = stringResource(R.string.close))
             }
         }
+        // As much room on this side as they take on the other, so the line
+        // between stays in the middle.
+        Spacer(Modifier.width(44.dp * listOfNotNull(onShare, onRadio).size))
         // Names whatever the middle of the screen is currently showing, so the
         // switch below has a label without carrying one.
         Crossfade(
@@ -2784,6 +2822,16 @@ private fun TopBar(
         // Every YouTube Music track is a video underneath, and switching to it
         // is the thing this app cannot do itself — so it hands the track over
         // at the position it had reached rather than pretending otherwise.
+        if (onShare != null) {
+            GlassButton(backdrop, onClick = onShare) {
+                Icon(PhosphorIcons.Regular.Export, contentDescription = stringResource(R.string.share_song))
+            }
+        }
+        if (onRadio != null) {
+            GlassButton(backdrop, onClick = onRadio) {
+                Icon(PhosphorIcons.Regular.Broadcast, contentDescription = null)
+            }
+        }
         if (onWatchVideo != null) {
             GlassButton(backdrop, onClick = onWatchVideo) {
                 Icon(

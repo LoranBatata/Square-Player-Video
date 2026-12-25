@@ -136,6 +136,36 @@ class PreferencesStore(context: Context) {
         prefs.edit().putBoolean("smart_shuffle_allowed", value).apply()
     }
 
+    private val _stageButtons = MutableStateFlow(prefs.getBoolean("player_stage_buttons", true))
+
+    /** The video and audio quality buttons over the title. */
+    val stageButtons: StateFlow<Boolean> = _stageButtons.asStateFlow()
+
+    fun setStageButtons(value: Boolean) {
+        _stageButtons.value = value
+        prefs.edit().putBoolean("player_stage_buttons", value).apply()
+    }
+
+    private val _titleGlass = MutableStateFlow(prefs.getBoolean("player_title_glass", true))
+
+    /** The glass capsule behind the title and its buttons. */
+    val titleGlass: StateFlow<Boolean> = _titleGlass.asStateFlow()
+
+    fun setTitleGlass(value: Boolean) {
+        _titleGlass.value = value
+        prefs.edit().putBoolean("player_title_glass", value).apply()
+    }
+
+    private val _shareRadioPlace = MutableStateFlow(prefs.getInt("player_share_radio", 0))
+
+    /** The player's share and radio buttons: 0 beside the title, 1 in the top bar, 2 hidden. */
+    val shareRadioPlace: StateFlow<Int> = _shareRadioPlace.asStateFlow()
+
+    fun setShareRadioPlace(value: Int) {
+        _shareRadioPlace.value = value
+        prefs.edit().putInt("player_share_radio", value).apply()
+    }
+
     private val _videoLyric = MutableStateFlow(prefs.getBoolean("player_video_lyric", false))
 
     /** The sung line kept over a Canvas left alone. */
